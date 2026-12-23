@@ -10,7 +10,10 @@ load_dotenv()
 
 DB_CONFIG = os.getenv('DB_CONFIG')
 SECRET_KEY = os.getenv('SECRET_KEY')
-ALGORITHM = os.getenv('ALGORITHM')
+ALGORITHM = os.getenv('ALGORITHM', 'HS256')
+
+if not DB_CONFIG or not SECRET_KEY:
+    raise RuntimeError("DB_CONFIG and SECRET_KEY must be set. See .env.example.")
 
 class DatabaseSession:
     def __init__(self,url:str=DB_CONFIG):
@@ -34,20 +37,9 @@ class DatabaseSession:
     async def close(self):
         await self.engine.dispose()
     
-    # Prepare the context for the async ops
-    async def __center__(self) -> AsyncSession:
-        self.session = self.SessionLocal()
-        return self.session
-    
-    # it is used to clean up resources
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        await self.session.close()
-    
-    async def commit_rollback(self):
-        try:
-            await self.session.commit()
-        except Exception:
-            await self.session.rollback()
-            raise
+    # A new session for each request: use as `async with db.session() as session`.
+    # Closing it rolls back anything that was not committed.
+    def session(self) -> AsyncSession:
+        return self.SessionLocal()
 
 db = DatabaseSession()
