@@ -1,7 +1,7 @@
 from passlib.context import CryptContext
 from datetime import datetime, timedelta, timezone
 from config import SECRET_KEY, ALGORITHM
-import python_jwt as jwt
+import jwt
 from strawberry.permission import BasePermission
 from strawberry.types import Info
 import typing
@@ -30,19 +30,23 @@ class JWTManager:
         try:
             payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
             return payload
-        except jwt._JWTError as e:
+        except jwt.InvalidTokenError as e:
             raise Exception("Invalid token") from e
 
 
+def get_bearer_token(info: Info) -> typing.Optional[str]:
+    auth_header = info.context["request"].headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        return auth_header.removeprefix("Bearer ")
+    return None
+
+
 class IsAuthenticated(BasePermission):
-    msg = "User is not authenticated"
+    message = "User is not authenticated"
 
     def has_permission(self, source: typing.Any, info: Info, **kwargs) -> bool:
-        req = info.context["request"]
-        auth_header = req.headers.get("Authorization")  # Use "Authorization" header key
-        
-        if auth_header and auth_header.startswith("Bearer "):
-            token = auth_header.split("Bearer ")[-1]
+        token = get_bearer_token(info)
+        if token:
             try:
                 JWTManager.decode_token(token)
                 return True

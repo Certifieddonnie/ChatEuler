@@ -1,0 +1,2 @@
+-r chateuler/requirements.txt
+pytest==8.3.2
